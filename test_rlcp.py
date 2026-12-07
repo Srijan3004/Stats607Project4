@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from rlcp_regression import GaussianRLCP
+from src import GaussianRLCP
 
 class TestRLCP(unittest.TestCase):
     def test_reference(self):

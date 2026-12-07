@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from rlcp_regression import SmoothedRLCP
+from src import SmoothedRLCP
 
 
 class TestSmoothedRLCP(unittest.TestCase):
