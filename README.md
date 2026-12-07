@@ -15,7 +15,7 @@ python demo.py
 For a separately fitted regression model:
 
 ```python
-from rlcp_regression import GaussianRLCP
+from src import GaussianRLCP
 
 cal = GaussianRLCP(X_cal, y_cal, model.predict(X_cal), bandwidth=0.5)
 limits = cal.predict_interval(X_test, model.predict(X_test), alpha=0.1, seed=607)
@@ -42,7 +42,7 @@ to determine whether each finite endpoint is included. A negative infinite
 cutoff gives an empty set. A positive infinite cutoff accepts all finite scores.
 
 ```python
-from rlcp_regression import SmoothedRLCP
+from src import SmoothedRLCP
 
 model = SmoothedRLCP(X_cal, abs(y_cal - pred_cal), bandwidth=0.18, kernel="box")
 cutoff, closed = model.thresholds(X_test, alpha=0.1, seed=607)
