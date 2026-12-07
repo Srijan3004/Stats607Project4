@@ -15,3 +15,6 @@ __pycache__/
 
 # macOS metadata
 .DS_Store
+
+# Local results
+naive_results.csv
