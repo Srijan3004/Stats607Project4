@@ -1,0 +1,97 @@
+"""Compare Python with the actual authors' R workflow on shared draws."""
+import argparse
+import csv
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from statistics import median
+
+import numpy as np
+
+from src import SmoothedRLCP
+
+
+# This adapter pins random draws. The upstream RLCP and quantile bodies
+# are loaded intact, including the original distance/weight computation.
+R_DRIVER = """
+args <- commandArgs(TRUE)
+upstream <- new.env()
+sys.source(args[1], upstream)
+d <- as.matrix(read.csv(args[2], na.strings=c("NA", "nan")))
+n <- sum(is.na(d[, 3]))
+cal <- d[seq_len(n), , drop=FALSE]
+test <- d[-seq_len(n), , drop=FALSE]
+upstream$runifball <- function(n, center, radius) {
+    state$i <- state$i + 1L
+    matrix(test[state$i, 3], nrow=1)
+}
+upstream$runif <- function(n, min=0, max=1) test[state$i, 4]
+state <- new.env()
+run <- function() {
+    state$i <- 0L
+    upstream$RLCP(cal[, 1, drop=FALSE], cal[, 2], test[, 1, drop=FALSE],
+                  test[, 2], "box", 0.18, 0.1)
+}
+times <- replicate(3, system.time(result <- run())[["elapsed"]])
+result <- run()
+write.csv(result, args[3], row.names=FALSE)
+writeLines(as.character(median(times)), args[4])
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("upstream", type=Path, help="Path to the cloned authors' repository")
+    parser.add_argument("--rscript", default="Rscript")
+    parser.add_argument("--output", type=Path, default=Path("upstream_results.csv"))
+    args = parser.parse_args()
+    source = (args.upstream / "utils/methods.R").resolve()
+    commit = subprocess.check_output(
+        ["git", "-C", str(args.upstream), "rev-parse", "HEAD"], text=True
+    ).strip()
+    print(f"Upstream commit {commit}")
+    results = []
+    with TemporaryDirectory() as directory:
+        folder = Path(directory)
+        driver, data, output, timing = [folder / name for name in
+                                        ("driver.R", "data.csv", "output.csv", "timing.txt")]
+        driver.write_text(R_DRIVER)
+        for n_cal in (100, 300, 800, 1000, 2000, 3000):
+            rng = np.random.default_rng(607 + n_cal)
+            n_test = 500
+            x = rng.random(n_cal + n_test)
+            scores = np.round(np.abs(rng.normal(scale=np.where(x < .5, .3, 1.5))), 2)
+            centers = x[n_cal:] + rng.uniform(-.18, .18, n_test)
+            uniforms = rng.random(n_test)
+            columns = np.column_stack((x, scores, np.r_[np.full(n_cal, np.nan), centers],
+                                       np.r_[np.full(n_cal, np.nan), uniforms]))
+            # R Benchmark inputs are round-tripped at full double precision.
+            np.savetxt(data, columns, delimiter=",", header="x,score,center,u", comments="")
+            subprocess.run([args.rscript, str(driver), str(source), str(data),
+                            str(output), str(timing)], check=True)
+            r_result = np.loadtxt(output, delimiter=",", skiprows=1)
+            times = []
+            for _ in range(3):
+                start = perf_counter()
+                model = SmoothedRLCP(x[:n_cal], scores[:n_cal], bandwidth=.18, kernel="box")
+                cutoffs, closed = model.thresholds(
+                    x[n_cal:], centers=centers, uniforms=uniforms)
+                test_scores = scores[n_cal:]
+                covered = (test_scores < cutoffs) | (closed & (test_scores == cutoffs))
+                times.append(perf_counter() - start)
+            np.testing.assert_array_equal(covered, r_result[:, 0])
+            np.testing.assert_allclose(cutoffs, r_result[:, 1], rtol=0, atol=1e-14)
+            r_s = float(timing.read_text())
+            py_s = median(times)
+            results.append(dict(n_cal=n_cal, n_test=n_test, r_seconds=r_s, python_seconds=py_s,
+                                ratio=r_s / py_s))
+            print(results[-1])
+    with args.output.open("w", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=results[0].keys())
+        writer.writeheader()
+        writer.writerows(results)
+
+
+if __name__ == "__main__":
+    main()
