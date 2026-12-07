@@ -1,0 +1,17 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Package builds
+/build/
+/dist/
+*.egg-info/
+
+# Local copy of the authors' benchmark repository
+/RLCP/
+
+# macOS metadata
+.DS_Store
