@@ -64,8 +64,3 @@ git -C RLCP checkout 89dd18becb1d5120534cbdc92da18487a65fbf95
 python benchmark_upstream.py RLCP
 python -m unittest -v
 ```
-
-The included CSV was measured using native Python and WebR. Use native R
-and Python on the same machine to reproduce the algorithm comparison under
-native runtimes. The observed timing ratio combines differences in the
-implementation and runtime. The upstream benchmark covers the box kernel.
