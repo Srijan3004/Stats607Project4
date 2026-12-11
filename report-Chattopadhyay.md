@@ -10,10 +10,10 @@ I implemented the ordinary and smoothed variants of Hore and Barber’s RLCP in 
 
 ## 2. Project Description
 
-Given a fitted predictor $\hat\mu$, compute calibration scores $R_i=|Y_i-\hat\mu(X_i)|$. For a test feature vector $x_{new}$, draw a center $Z$ near $x_{*}$, then normalize the kernel weights of the calibration points and the test point at that center. The bandwidth controls both the spread of the center draw and the locality of the weights.
+Given a fitted predictor $\hat\mu$, compute calibration scores $R_i=|Y_i-\hat\mu(X_i)|$. For a test feature vector $x_{*}$, draw a center $Z$ near $x_{*}$, then normalize the kernel weights of the calibration points and the test point at that center. The bandwidth controls both the spread of the center draw and the locality of the weights.
 
-- **Ordinary RLCP.** Take the weighted $(1-\alpha)$-quantile $q$ of the calibration scores with an additional score of $+\infty$ carrying the test point’s weight $w_{new}$. Return $[\hat\mu(x_{new})-q,\hat\mu(x_{new})+q]$. The Python implementation uses a Gaussian kernel.
-- **Smoothed RLCP.** Draw one independent $U\sim\text{Uniform}(0,1)$ per test point. For a candidate response $y$, let $r=|y-\hat\mu(x_{new})|$. Accept $y$ when
+- **Ordinary RLCP.** Take the weighted $(1-\alpha)$-quantile $q$ of the calibration scores with an additional score of $+\infty$ carrying the test point’s weight $w_{*}$. Return $[\hat\mu(x_{*})-q,\hat\mu(x_{*})+q]$. The Python implementation uses a Gaussian kernel.
+- **Smoothed RLCP.** Draw one independent $U\sim\text{Uniform}(0,1)$ per test point. For a candidate response $y$, let $r=|y-\hat\mu(x_{*})|$. Accept $y$ when
   $p_{\mathrm{sm}}(y)=\sum_{i:R_i>r}w_i+U\bigl(w_{new}+\sum_{i:R_i=r}w_i\bigr)>\alpha$.
   The same $U$ applies to all candidates for that test point. The implementation returns the score cutoff and whether it is included, and supports Gaussian and uniform-ball (box) kernels.
 
